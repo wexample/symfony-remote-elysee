@@ -1,7 +1,7 @@
 {
   "name": "wexample/symfony-remote-elysee",
   "description": "elysee.fr as a symfony-remote: the publications of the Présidence de la République — releases, articles, the texts of the speeches —, read politely and kept on disk",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "type": "library",
   "license": "MIT",
   "autoload": {
@@ -22,7 +22,7 @@
   ],
   "require": {
     "php": ">=8.5",
-    "wexample/symfony-helpers": ">=19.3.0",
+    "wexample/symfony-helpers": ">=20.0.0",
     "wexample/symfony-remote": ">=2.4.0",
     "wexample/php-remote": ">=4.0.0",
     "symfony/http-client": ">=7.0",
