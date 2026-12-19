@@ -4,6 +4,7 @@ namespace Wexample\SymfonyRemoteElysee\DependencyInjection;
 
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
+use Wexample\SymfonyRemote\Helper\ClientOptionsConfigHelper;
 use Wexample\SymfonyRemoteElysee\Service\ElyseeClient;
 use Wexample\SymfonyRemoteElysee\Service\ElyseePageParser;
 
@@ -34,10 +35,9 @@ class Configuration implements ConfigurationInterface
                     ->scalarPrototype()->end()
                     ->defaultValue(ElyseePageParser::DEFAULT_PREFIXES)
                 ->end()
-                ->integerNode('delay')->defaultValue(1000)->min(0)->info('Milliseconds between two requests.')->end()
-                ->integerNode('attempts')->defaultValue(3)->min(1)->end()
-                ->integerNode('retry_delay')->defaultValue(5)->min(0)->info('Seconds before the next attempt, times the attempt number.')->end()
-            ->end();
+            ->end()
+            // A page a second: a visitor's pace.
+            ->append(ClientOptionsConfigHelper::createNode(timeout: 60, retries: 2, retryDelay: 5, rateLimitDelay: 1));
 
         return $treeBuilder;
     }

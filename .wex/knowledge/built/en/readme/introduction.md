@@ -4,4 +4,4 @@ The site's contents are under Licence Ouverte: its legal notice holds the Presid
 
 elysee.fr lists its publications only to its own search, and its sitemaps answer us 403: the package reads the site as a visitor would, from the pages listing the latest publications, then from one publication to those it links to and through the dossiers listing them — a visit, a theme —, which reach back through the archive: one request at a time, a pause between two. What it read is kept on disk and never asked for again.
 
-`ElyseeClient` is a `symfony-remote`, so `remote:status` checks the latest publications are listed. A request that fails is tried again a few times, then raised as php-remote's `RemoteException`, as is a page the package can no longer read. Run the calls through `RemoteGuard` where the app must go on without them.
+`ElyseeClient` is a `symfony-remote`, so `remote:status` checks the latest publications are listed. A request that fails is tried again as the remote's `options` say, then raised as php-remote's `RemoteException`, as is a page the package can no longer read. Run the calls through `RemoteGuard` where the app must go on without them.

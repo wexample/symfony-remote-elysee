@@ -14,6 +14,3 @@ services:
             $userAgent: '%wexample_symfony_remote_elysee.user_agent%'
             $baseUrl: '%wexample_symfony_remote_elysee.base_url%'
             $listings: '%wexample_symfony_remote_elysee.listings%'
-            $delay: '%wexample_symfony_remote_elysee.delay%'
-            $attempts: '%wexample_symfony_remote_elysee.attempts%'
-            $retryDelay: '%wexample_symfony_remote_elysee.retry_delay%'

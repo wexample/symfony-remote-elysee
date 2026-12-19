@@ -4,12 +4,11 @@ namespace Wexample\SymfonyRemoteElysee\Service;
 
 use Generator;
 use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
-use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
+use Wexample\PhpApi\Common\ClientOptions;
 use Wexample\PhpRemote\Class\RemoteStatus;
-use Wexample\PhpRemote\Exception\RemoteException;
-use Wexample\PhpRemote\Interface\RemoteInterface;
+use Wexample\SymfonyRemote\Class\AbstractHttpRemote;
 use Wexample\SymfonyRemoteElysee\Class\ElyseePublication;
 
 /**
@@ -26,10 +25,10 @@ use Wexample\SymfonyRemoteElysee\Class\ElyseePublication;
  * that the next crawl goes on where this one stopped. A page gone (404) is
  * remembered as such.
  *
- * A request that fails is tried again a few times, then raised as a
+ * A request that fails is tried again as the options say, then raised as a
  * RemoteException: what was read until then stays on disk.
  */
-class ElyseeClient implements RemoteInterface
+class ElyseeClient extends AbstractHttpRemote
 {
     public const string KEY = 'elysee';
 
@@ -42,21 +41,20 @@ class ElyseeClient implements RemoteInterface
     private const string DOSSIER = 'dossier';
 
     /**
-     * @param list<string> $listings the pages listing the latest publications, past the base address
-     * @param int          $delay    milliseconds between two requests
+     * @param list<string>  $listings the pages listing the latest publications, past the base address
+     * @param ClientOptions $options  `rateLimitDelay`, the pause before each request: a visitor's pace
      */
     public function __construct(
-        private readonly HttpClientInterface $httpClient,
+        HttpClientInterface $httpClient,
         private readonly ElyseePageParser $parser,
         private readonly Filesystem $filesystem,
         private readonly string $cacheDir,
-        private readonly string $userAgent,
+        string $userAgent,
         private readonly string $baseUrl = self::DEFAULT_BASE_URL,
         private readonly array $listings = self::DEFAULT_LISTINGS,
-        private readonly int $delay = 1000,
-        private readonly int $attempts = 3,
-        private readonly int $retryDelay = 5,
+        ClientOptions $options = new ClientOptions(timeout: 60, retries: 2, retryDelay: 5, rateLimitDelay: 1),
     ) {
+        parent::__construct($httpClient, $options, ['User-Agent' => $userAgent]);
     }
 
     public function getKey(): string
@@ -69,7 +67,7 @@ class ElyseeClient implements RemoteInterface
         return 'elysee.fr, publications de la Présidence de la République';
     }
 
-    public function checkStatus(): RemoteStatus
+    protected function probe(): RemoteStatus
     {
         $count = count($this->readListing($this->listings[0] ?? '/'));
 
@@ -224,34 +222,14 @@ class ElyseeClient implements RemoteInterface
     }
 
     /**
+     * One request at a time: a page gone (404, 410) is an answer, not a failure.
+     *
      * @return string|null null for a page gone
      */
     private function fetch(string $url): ?string
     {
-        for ($attempt = 1; ; ++$attempt) {
-            // One request at a time, a pause before each: a visitor's pace.
-            usleep($this->delay * 1000);
-
-            try {
-                return $this->httpClient->request('GET', $url, [
-                    'headers' => ['User-Agent' => $this->userAgent],
-                    'timeout' => 60,
-                ])->getContent();
-            } catch (HttpExceptionInterface $exception) {
-                if (in_array($exception->getResponse()->getStatusCode(), [404, 410], true)) {
-                    return null;
-                }
-
-                $failure = $exception;
-            } catch (ExceptionInterface $exception) {
-                $failure = $exception;
-            }
-
-            if ($attempt >= $this->attempts) {
-                throw new RemoteException(self::KEY, sprintf('Unable to read "%s": %s', $url, $failure->getMessage()), $failure);
-            }
-
-            sleep($attempt * $this->retryDelay);
-        }
+        return $this->request('GET', $url, [], static fn (ResponseInterface $response): ?string => in_array($response->getStatusCode(), [404, 410], true)
+            ? null
+            : $response->getContent());
     }
 }

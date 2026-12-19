@@ -3,15 +3,23 @@
 namespace Wexample\SymfonyRemoteElysee\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Wexample\PhpApi\Common\ClientOptions;
+use Wexample\PhpRemote\Enum\RemoteState;
 use Wexample\PhpRemote\Exception\RemoteException;
+use Wexample\SymfonyRemote\Tests\Traits\TestCase\RemoteTestCaseTrait;
+use Wexample\SymfonyRemoteElysee\DependencyInjection\WexampleSymfonyRemoteElyseeExtension;
 use Wexample\SymfonyRemoteElysee\Service\ElyseeClient;
 use Wexample\SymfonyRemoteElysee\Service\ElyseePageParser;
 
 class ElyseeClientTest extends TestCase
 {
+    use RemoteTestCaseTrait;
+
     private string $cacheDir;
 
     /** @var list<string> */
@@ -41,7 +49,37 @@ class ElyseeClientTest extends TestCase
             return is_callable($response) ? $response() : $response;
         });
 
-        return new ElyseeClient($httpClient, new ElyseePageParser(), new Filesystem(), $this->cacheDir, 'test/1.0', 'https://www.elysee.fr', ['/toutes-les-actualites'], 0, 2, 0);
+        return $this->build($httpClient);
+    }
+
+    private function build(HttpClientInterface $httpClient): ElyseeClient
+    {
+        return new ElyseeClient($httpClient, new ElyseePageParser(), new Filesystem(), $this->cacheDir, 'test/1.0', 'https://www.elysee.fr', ['/toutes-les-actualites'], new ClientOptions(retries: 1, retryDelay: 0));
+    }
+
+    public function testItFollowsTheNormOfTheRemotes(): void
+    {
+        $this->assertRemoteIsNamed($this->build(new MockHttpClient([])));
+        $this->assertRemoteChecksOnce($this->build(...));
+    }
+
+    public function testTheStatusCountsWhatIsListedLately(): void
+    {
+        $up = $this->client(['/toutes-les-actualites' => fn () => $this->page('Actualités', '/emmanuel-macron/2026/11/16/a', '/emmanuel-macron/2026/11/15/b')])->checkStatus();
+
+        $this->assertSame(RemoteState::Up, $up->state);
+        $this->assertSame('2 publications listed lately.', $up->message);
+
+        // A listing gone, or one that lists nothing: the site changed.
+        $this->assertSame(RemoteState::Down, $this->client([])->checkStatus()->state);
+    }
+
+    public function testTheExtensionBuildsItAtAVisitorsPace(): void
+    {
+        $client = $this->buildRemoteService(new WexampleSymfonyRemoteElyseeExtension(), ElyseeClient::class, ['user_agent' => 'app/2.0']);
+
+        $this->assertEquals(new ClientOptions(timeout: 60, retries: 2, retryDelay: 5, rateLimitDelay: 1), (new ReflectionProperty($client, 'options'))->getValue($client));
+        $this->assertSame(['User-Agent' => 'app/2.0'], (new ReflectionProperty($client, 'headers'))->getValue($client));
     }
 
     private function page(string $title, string ...$links): MockResponse

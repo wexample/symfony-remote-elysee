@@ -36,7 +36,6 @@ wexample_symfony_remote_elysee:
   cache_dir: '%kernel.project_dir%/var/remote/elysee'
   listings: ['/toutes-les-actualites', '/agenda', '/plan-du-site']
   prefixes: ['emmanuel-macron']   # the presidents' sections: /<prefix>/YYYY/MM/DD/<slug>, dossiers /<prefix>/<slug>
-  delay: 1000          # milliseconds between two requests
-  attempts: 3
-  retry_delay: 5       # seconds, times the attempt number
+  # php-api ClientOptions, in seconds: a page a second, two more attempts after a failure
+  options: { timeout: 60, retries: 2, retry_delay: 5, rate_limit_delay: 1 }
 ```
