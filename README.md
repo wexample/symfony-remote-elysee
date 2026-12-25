@@ -1,6 +1,6 @@
 # symfony-remote-elysee
 
-Version: 3.0.1
+Version: 3.0.2
 
 elysee.fr as a symfony-remote: the publications of the Présidence de la République — releases, articles, the texts of the speeches —, read politely and kept on disk
 
